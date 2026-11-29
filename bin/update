@@ -91,6 +91,27 @@ watch_imagecache() {
   return 1
 }
 
+refresh_kubeconfig_if_expiring() {
+  local thirty_days=2592000
+  local cert
+  cert="$(kubectl config view --raw --minify \
+    -o jsonpath='{.users[0].user.client-certificate-data}' 2>/dev/null || true)"
+  if [[ -z "${cert}" ]]; then
+    return 0
+  fi
+
+  if base64 -d <<< "${cert}" | openssl x509 -noout -checkend "${thirty_days}" >/dev/null; then
+    return 0
+  fi
+
+  echo "refresh_kubeconfig_if_expiring: client cert expires within 30 days; refreshing" >&2
+  if ! "$(dirname "$0")/refresh-kubeconfig"; then
+    echo "refresh_kubeconfig_if_expiring: refresh failed; run bin/refresh-kubeconfig by hand" >&2
+  fi
+}
+
+refresh_kubeconfig_if_expiring
+
 if [[ "${SKIP_CACHE:-0}" != "1" ]]; then
   command -v gum >/dev/null || { echo "gum required: brew install gum" >&2; exit 1; }
 
