@@ -20,6 +20,16 @@ file which says which resources to apply.
 2. `brew install sops`
 3. `brew install kustomize`
 4. Install [ksops](https://github.com/viaduct-ai/kustomize-sops?tab=readme-ov-file#installation)
+5. Run `bin/refresh-kubeconfig` to copy the admin kubeconfig from mini
+
+### Kubeconfig
+
+k3s renews its admin client certificate on the server, but the copy in
+`~/.kube/config` does not update. When `kubectl` fails with "the server has
+asked for the client to provide credentials", run `bin/refresh-kubeconfig`.
+The script fetches `/etc/rancher/k3s/k3s.yaml` from mini over root SSH, points
+it at the API server VIP, and checks that it works before it replaces the
+old file.
 
 
 ### Secrets
