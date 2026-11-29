@@ -84,15 +84,26 @@ Upgrade the nodes in this order:
 3. The VIP host that holds the VIP. Find it with
    `ssh root@<host> ip -4 addr | grep -c 192.168.1.21` on cary and mini.
 
-For each node, follow `.claude/skills/node-maintenance/SKILL.md` without a
-reboot. The go from step 4 is the go for its preflight. Its work step is:
+Do not drain, cordon, or stop keepalived. A k3s restart leaves the
+running containers in place. keepalived tracks haproxy, not k3s, and
+haproxy spreads API traffic over all three servers, so the VIP stays up.
 
-```sh
-ssh root@<node> 'curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION=<target> sh -s - server'
-kubectl get node <node> -o jsonpath='{.status.nodeInfo.kubeletVersion}'
-```
+For each node:
 
-The work is over when the node reports the target and is `Ready`.
+1. Check that every other node is `Ready` and every Longhorn volume is
+   healthy. Use the volume health command in
+   `.claude/skills/node-maintenance/SKILL.md`. The go from step 4 covers
+   this check.
+2. Install the target and read the version:
+
+   ```sh
+   ssh root@<node> 'curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION=<target> sh -s - server'
+   kubectl get node <node> -o jsonpath='{.status.nodeInfo.kubeletVersion}'
+   ```
+
+3. Wait until the node reports the target and is `Ready`.
+4. Run `.claude/skills/node-maintenance/scripts/wait-healthy.sh` and wait
+   until every volume is healthy.
 
 After the first node heals, show the user its state and the step 6
 checks, and ask whether to continue.
