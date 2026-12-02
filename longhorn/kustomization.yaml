@@ -5,6 +5,7 @@ resources:
 - ./ingress.yaml
 - ./default-resource.yaml
 - ./s3-backup-daily-recurring-job.yaml
+- ./s3-backup-weekly-recurring-job.yaml
 - ./prometheus-scrape-network-policy.yaml
 generators:
 - ./secret-generator.yaml

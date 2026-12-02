@@ -1,0 +1,13 @@
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: s3-backup-weekly
+spec:
+  cron: "0 6 * * 0" # Sundays at 1am ET
+  task: backup
+  groups:
+    - s3-backup-weekly
+  retain: 4
+  concurrency: 1
+  labels:
+    purpose: s3
