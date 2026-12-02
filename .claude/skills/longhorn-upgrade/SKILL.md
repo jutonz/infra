@@ -47,18 +47,23 @@ Done when you have the target and the range, and every gate passes.
 
 ## 2. Backups
 
-The daily `s3-backup` recurring job backs up each volume with the label
-`recurring-job-group.longhorn.io/s3-backup: enabled`. Read each volume's
-newest backup:
+Two recurring jobs back up volumes to S3, each for one label group:
+
+| Group label (`recurring-job-group.longhorn.io/…: enabled`) | Schedule | A backup is **fresh** when it is newer than |
+|---|---|---|
+| `s3-backup` | daily | 26 hours |
+| `s3-backup-weekly` | Sundays | 8 days |
+
+Read each volume's groups and newest backup:
 
 ```sh
 kubectl -n longhorn-system get volumes.longhorn.io \
-  -o 'custom-columns=NAME:.metadata.name,GROUP:.metadata.labels.recurring-job-group\.longhorn\.io/s3-backup,LAST:.status.lastBackupAt'
+  -o 'custom-columns=NAME:.metadata.name,DAILY:.metadata.labels.recurring-job-group\.longhorn\.io/s3-backup,WEEKLY:.metadata.labels.recurring-job-group\.longhorn\.io/s3-backup-weekly,LAST:.status.lastBackupAt'
 ```
 
-Show the user two lists: the volumes in the group whose newest backup is
-older than 26 hours, and the volumes outside the group. The second list is
-for information only.
+Show the user two lists: the volumes in a group whose newest backup is not
+fresh, and the volumes in neither group. The second list is for
+information only.
 
 For each stale volume the user wants backed up, create a snapshot and a
 backup of it, as in
@@ -105,8 +110,8 @@ EOF
 Wait until `kubectl -n longhorn-system get systembackups.longhorn.io
 pre-<target>` shows `Ready`.
 
-Done when every volume in the group has a backup newer than 26 hours, or
-the user chose to skip it, and the system backup is `Ready`.
+Done when every volume in a group has a fresh backup, or the user chose to
+skip it, and the system backup is `Ready`.
 
 ## 3. Branch
 
