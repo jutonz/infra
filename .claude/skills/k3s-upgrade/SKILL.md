@@ -94,16 +94,20 @@ For each node:
    healthy. Use the volume health command in
    `.claude/skills/node-maintenance/SKILL.md`. The go from step 4 covers
    this check.
-2. Install the target and read the version:
+2. Install the target and wait until the node reports it and is `Ready`:
 
    ```sh
-   ssh root@<node> 'curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION=<target> sh -s - server'
-   kubectl get node <node> -o jsonpath='{.status.nodeInfo.kubeletVersion}'
+   .claude/skills/k3s-upgrade/scripts/upgrade-node.sh <node> <target>
    ```
 
-3. Wait until the node reports the target and is `Ready`.
-4. Run `.claude/skills/node-maintenance/scripts/wait-healthy.sh` and wait
-   until every volume is healthy.
+   The script ends with `UPGRADED`, or with `TIMEOUT` after 10 minutes.
+3. Run `.claude/skills/node-maintenance/scripts/wait-healthy.sh` with
+   `run_in_background`, and continue when it reports every volume
+   healthy. A replica rebuild can outlast the foreground limit.
+
+A `helm-install-*` job that fails with a 404 for a chart only the
+upgraded servers host is expected while versions are mixed. Carry it to
+step 6; it is a failure only if it still fails there.
 
 After the first node heals, show the user its state and the step 6
 checks, and ask whether to continue.
@@ -133,7 +137,7 @@ failed check all stop the run. Do not roll back on your own. Then:
 
 1. Investigate read-only: `kubectl describe`, events, and
    `ssh root@<node> journalctl -u k3s -b`.
-2. Search past incidents with `jt-notion-incident`.
+2. Search past incidents with `jt-incident`.
 3. Give the user the cause and a proposed fix. Also give the rollback:
    the install command with the installed version, and for etcd damage,
    `k3s server --cluster-reset --cluster-reset-restore-path=<snapshot>`

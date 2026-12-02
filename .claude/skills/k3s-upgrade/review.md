@@ -23,9 +23,10 @@ These are notes:
 
 When the target is on a newer minor than the installed version, also read
 the upstream `CHANGELOG-1.<target minor>.md` in `kubernetes/kubernetes`,
-section `v1.<target minor>.0`. Each bullet under `Urgent Upgrade Notes`
-and under `Deprecation` or `API Change` entries that remove or deprecate
-something is a note. Skip the rest of the upstream changelog.
+section `v1.<target minor>.0`. These bullets are notes: each one under
+`Urgent Upgrade Notes` and `Deprecation`, and each `API Change` entry
+that removes, renames, moves, or deprecates an API version, field, type,
+feature gate, or flag. Skip the rest of the upstream changelog.
 
 ## Verdicts
 
@@ -48,7 +49,7 @@ Every verdict cites evidence. Look it up; do not assume:
   and `systemctl cat k3s`.
 - This repo: the manifests, kustomizations, and Ansible playbooks that
   touch the changed component.
-- Past incidents: the `jt-notion-incident` search for the component.
+- Past incidents: the `jt-incident` search for the component.
 
 ## Review file
 
