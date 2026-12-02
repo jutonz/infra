@@ -316,5 +316,11 @@ kustomize build \
 kustomize build \
   --enable-alpha-plugins \
   --enable-exec \
+  ganymede \
+| kubectl apply -f -
+
+kustomize build \
+  --enable-alpha-plugins \
+  --enable-exec \
   livesync \
 | kubectl apply -f -
