@@ -5,11 +5,10 @@ metadata:
   namespace: kube-system
 spec:
   valuesContent: |-
-    logs:
-      general:
-        level: INFO
-      access:
-        enabled: true
+    log:
+      level: INFO
+    accessLog:
+      enabled: true
     ports:
       websecure:
         transport:
