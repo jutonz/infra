@@ -4,9 +4,12 @@ all:
     cary:
       ansible_host: cary
       ansible_user: root
+      node_ip: 192.168.1.100
     littlebox:
       ansible_host: littlebox
       ansible_user: root
+      node_ip: 192.168.1.217
     mini:
       ansible_host: mini
       ansible_user: root
+      node_ip: 192.168.1.94

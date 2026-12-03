@@ -10,10 +10,15 @@
     # The k3s install script rewrites ExecStart from its arguments on every
     # run, so a flag kept there is lost when an upgrade omits it. Keep server
     # options here; k3s reads this file at startup.
+    #
+    # Without node-ip, k3s can pick the keepalived VIP 192.168.1.21, a
+    # secondary address on the VIP holder, as the node and flannel address.
+    # Flannel then breaks for that node when the VIP moves away.
     - name: Write k3s server config
       ansible.builtin.copy:
         dest: /etc/rancher/k3s/config.yaml
         content: |
+          node-ip: {{ node_ip }}
           tls-san:
             - jutonz.com
             - 192.168.1.21
