@@ -29,10 +29,14 @@ on another version; ask the user), `INVALID`. On `WARNING` (the target is
 not yet on the stable channel), ask the user to confirm the target.
 
 Then check one gate: on every node,
-`ssh root@<node> cat /etc/rancher/k3s/config.yaml` lists both `jutonz.com`
-and `192.168.1.21` under `tls-san`. The install in step 5 rewrites the
-systemd unit without flags, so a SAN that is missing here is lost. If the
-gate fails, tell the user to run `ansible/k3s-server/update.sh`.
+`ssh root@<node> cat /etc/rancher/k3s/config.yaml` sets `node-ip` to the
+node's `node_ip` in `ansible/k3s-server/hosts.yaml`, and lists both
+`jutonz.com` and `192.168.1.21` under `tls-san`. The install in step 5
+rewrites the systemd unit without flags, so an option that is missing here
+is lost. Without `node-ip`, a restart on the VIP holder can bind flannel to
+the VIP, and the node loses its pod network when the VIP moves (Sep 6 and
+Dec 3, 2026 incidents). If the gate fails, tell the user to run
+`ansible/k3s-server/update.sh`.
 
 Done when you have the target and the range, and the gate passes.
 
@@ -118,6 +122,11 @@ healthy.
 ## 6. Verify
 
 - Every node in `kubectl get nodes` is `Ready` at the target.
+- On every node, flannel uses the node's own address, not `192.168.1.21`.
+  `ssh root@<node> 'ip -d link show flannel.1' | grep -o 'local [0-9.]*'`
+  prints the node's `node_ip`, and so does the
+  `flannel.alpha.coreos.com/public-ip` annotation in `kubectl get node
+  <node> -o yaml`.
 - `kubectl -n kube-system rollout status` completes for `deploy/traefik`,
   `deploy/coredns`, `deploy/metrics-server`, and
   `deploy/local-path-provisioner`.
