@@ -14,7 +14,7 @@ spec:
         app: volume
     spec:
       containers:
-        - image: chrislusf/seaweedfs:4.55
+        - image: chrislusf/seaweedfs:4.56
           name: volume
           env:
             - name: POD_NAME
