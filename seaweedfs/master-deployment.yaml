@@ -23,7 +23,7 @@ spec:
         io.kompose.service: master
     spec:
       containers:
-        - image: chrislusf/seaweedfs:4.55
+        - image: chrislusf/seaweedfs:4.56
           name: master
           args:
             - master
