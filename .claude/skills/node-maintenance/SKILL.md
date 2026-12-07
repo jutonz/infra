@@ -12,9 +12,9 @@ You drive every command. The user owns two decisions: the go after
 preflight, and any fix when something breaks.
 
 Arguments: `<node>` is `cary`, `mini`, or `littlebox`. `--reboot` means the
-user already chose a reboot. Treat a misspelling such as `--reboto` as
-`--reboot`. With `--reboot`, do not ask about the reboot at all, not even
-to confirm it; ask only for go.
+user already chose a reboot and already said go. Treat a misspelling such
+as `--reboto` as `--reboot`. With `--reboot`, a passing preflight leads
+straight into the drain.
 
 Facts the steps depend on:
 
@@ -68,10 +68,13 @@ Check each gate. Refuse to continue if one fails, and show why:
 Then show one report: the node, what happens to the VIP (if `<node>`
 holds it, the VIP moves to the other VIP host and stays there), the pods that
 will move (`kubectl get pods -A --field-selector spec.nodeName=<node>`),
-and for mini, that psql goes down until mini returns. Ask for go. Without
-`--reboot`, ask in the same question whether to reboot.
+and for mini, that psql goes down until mini returns.
 
-Done when every gate passes and the user said go.
+With `--reboot`, show the report and start step 3 in the same turn.
+Without `--reboot`, ask one question: go, and whether to reboot.
+
+Done when every gate passes and you have go, from `--reboot` or from the
+user.
 
 ## 3. Drain
 
