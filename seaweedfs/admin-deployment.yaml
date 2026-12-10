@@ -17,7 +17,7 @@ spec:
         io.kompose.service: admin
     spec:
       containers:
-        - image: chrislusf/seaweedfs:4.56
+        - image: chrislusf/seaweedfs:4.57
           name: admin
           args:
             - admin
