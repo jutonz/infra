@@ -2,7 +2,7 @@
 name: node-maintenance
 description: Drain a k3s node, reboot it or hold it for other work, then bring it back and wait for Longhorn to heal.
 disable-model-invocation: true
-argument-hint: <node> [--reboot]
+argument-hint: <node>[, <node>...] [--reboot]
 ---
 
 # Node maintenance
@@ -11,7 +11,8 @@ Take one **data node** out of the cluster, do the work, and put it back.
 You drive every command. The user owns two decisions: the go after
 preflight, and any fix when something breaks.
 
-Arguments: `<node>` is `cary`, `mini`, or `littlebox`. `--reboot` means the
+Arguments: `<node>` is `cary`, `mini`, or `littlebox`, or a list of them
+(see **Sequences**). `--reboot` means the
 user already chose a reboot and already said go. Treat a misspelling such
 as `--reboto` as `--reboot`. With `--reboot`, a passing preflight leads
 straight into the drain.
@@ -38,13 +39,40 @@ kubectl -n longhorn-system get volumes.longhorn.io \
 
 A volume is **healthy** when it is detached or its robustness is `healthy`.
 
+## Sequences
+
+With a list of nodes, first pick the order:
+
+```sh
+.claude/skills/node-maintenance/scripts/order.sh <node> <node>...
+```
+
+The script prints the nodes in the order that disrupts the least. The VIP
+holder goes last, so the VIP moves once, and each VIP move drops the
+reverse tunnel. Next it sorts the etcd leader late, to cause fewer
+elections. Last, it sorts by the count of pods with volumes, fewest first,
+because the pods evicted from an early node land on nodes that wait their
+turn and move again. Use that order and tell the user in one line. Keep the
+user's order only when they ask for that order explicitly.
+
+Run steps 1–6 for each node in that order. Start the next node at step 1
+only after the previous node's step 6 exits 0.
+`--reboot` applies to every node in the list. A stop on any node halts the
+sequence, and the remaining nodes wait for the user.
+
+After each node, give one line of status. Give the step 6 final report
+once, after the last node.
+
 ## 1. Read state
 
-Read the node's current state before you change anything:
+Run the preflight script before you change anything:
 
-- `kubectl get nodes` (Ready, SchedulingDisabled)
-- On a VIP host: `ssh root@<node> systemctl is-active keepalived`
-- Volume health
+```sh
+.claude/skills/node-maintenance/scripts/preflight.sh <node>
+```
+
+Its `state:` lines show whether the node is cordoned and, on a VIP host,
+whether keepalived is active.
 
 If an earlier run stopped partway (node cordoned, or keepalived stopped),
 tell the user where it stopped. Offer two paths: **resume** at the matching
@@ -55,20 +83,25 @@ or abort.
 
 ## 2. Preflight
 
-Check each gate. Refuse to continue if one fails, and show why:
+The same run of `preflight.sh` checks each gate. It prints `FAIL:` for
+each gate that fails, and exits 0 only when every gate passes:
 
 1. `<node>` is in `kubectl get nodes`.
 2. Every other node is `Ready`.
-3. Every volume is healthy.
-4. If `<node>` is a VIP host, keepalived is active on the other VIP host.
-5. `ssh -o BatchMode=yes root@<host> true` succeeds for `<node>`, and for
-   the other VIP host when `<node>` is a VIP host. A locked SSH agent fails
+3. The apiserver on every other node reports etcd ready (`/readyz/etcd`).
+   A node is `Ready` before its etcd member rejoins, and a drain before then
+   loses quorum.
+4. Every volume is healthy.
+5. If `<node>` is a VIP host, keepalived is active on the other VIP host.
+6. `ssh -o BatchMode=yes` succeeds on every node. A locked SSH agent fails
    this gate; ask the user to unlock it.
 
-Then show one report: the node, what happens to the VIP (if `<node>`
-holds it, the VIP moves to the other VIP host and stays there), the pods that
-will move (`kubectl get pods -A --field-selector spec.nodeName=<node>`),
-and for mini, that psql goes down until mini returns.
+On exit 1, refuse to continue and show the `FAIL:` lines.
+
+On exit 0, the script also prints the report: which host holds the VIP, the
+pods that will move, and for mini, that psql goes down until mini returns.
+Show the report, and add what happens to the VIP: if `<node>` holds it, the
+VIP moves to the other VIP host and stays there.
 
 With `--reboot`, show the report and start step 3 in the same turn.
 Without `--reboot`, ask one question: go, and whether to reboot.
@@ -80,9 +113,13 @@ user.
 
 ```sh
 ssh root@<node> systemctl stop keepalived   # VIP hosts only
+ssh root@<other VIP host> "ip -4 addr | grep -qF '192.168.1.21/'"  # VIP hosts only
 kubectl cordon <node>
 kubectl drain <node> --ignore-daemonsets --delete-emptydir-data --timeout=10m
 ```
+
+If the VIP check fails, stop: the other VIP host did not take the VIP, and
+kubectl can lose the API in the middle of the drain.
 
 Done when the drain exits 0. On timeout, go to **When something breaks**
 with the pods that still block the drain.
@@ -108,20 +145,21 @@ Done when the node is `Ready` and the work is over.
 
 ## 5. Restore
 
-Run these in order:
-
 ```sh
-kubectl uncordon <node>
-kubectl -n seaweedfs rollout restart deploy/filer
-ssh root@<node> systemctl start keepalived  # VIP hosts only
+.claude/skills/node-maintenance/scripts/restore.sh <node>
 ```
+
+The script uncordons the node, restarts the filer and waits for its
+rollout, and starts keepalived on a VIP host. It retries each call, because
+the API can refuse requests for a few seconds after a node rejoins.
 
 Restart the filer after every run, even when no seaweedfs pod moved. The
 filer holds pod IPs and is slow to notice that a node rebooted; the restart
 makes it pick up the current IPs.
 
-Done when the node is uncordoned, the filer rollout is complete, and
-keepalived is active on each VIP host.
+Done when `restore.sh` exits 0: the node is uncordoned, the filer rollout
+is complete, and keepalived is active on each VIP host. Start step 6 only
+after that.
 
 ## 6. Heal
 
