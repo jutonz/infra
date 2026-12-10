@@ -23,7 +23,7 @@ spec:
         io.kompose.service: influxdb
     spec:
       containers:
-        - image: influxdb:2.10.1
+        - image: influxdb:2.10.3
           name: influxdb
           ports:
             - containerPort: 8086
