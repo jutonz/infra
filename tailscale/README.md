@@ -171,17 +171,12 @@ next applies the policy, it overwrites your console edits.
 
 ## Monitoring
 
-The blackbox exporter runs in the `monitoring` namespace. Its
-`ssh_banner` module opens a TCP connection and expects `SSH-2.0-`.
-
 The Prometheus config is in `monitoring/prometheus-config-secret.yaml`.
 sops encrypts that file, so edit it only with `sops edit`.
 
-| Job                    | Target               | Label                 |
-| ---------------------- | -------------------- | --------------------- |
-| `crents_node_exporter` | `100.72.21.85:9100`  |                       |
-| `crents_ssh`           | `100.72.21.85:22`    | `path=tailscale`      |
-| `crents_ssh`           | `192.168.1.21:2222`  | `path=reverse-tunnel` |
+| Job                    | Target               |
+| ---------------------- | -------------------- |
+| `crents_node_exporter` | `100.72.21.85:9100`  |
 
 Prometheus mounts its config with `subPath`, so it does not see changes
 by itself. Restart it after each config change:
@@ -202,13 +197,11 @@ tailnet with the other node_exporter metrics.
 ### Alerts
 
 Grafana alerts for crents are not yet set up. Make them in the Grafana
-UI. These are the planned rules:
+UI. This is the planned rule:
 
-| Alert                   | Query                                                  | For |
-| ----------------------- | ------------------------------------------------------ | --- |
-| Tailscale path down     | `probe_success{job="crents_ssh",path="tailscale"} == 0`      | 10m |
-| Reverse tunnel down     | `probe_success{job="crents_ssh",path="reverse-tunnel"} == 0` | 10m |
-| crents needs reboot     | `node_reboot_required{job="crents_node_exporter"} == 1`      | 1h  |
+| Alert               | Query                                                   | For |
+| ------------------- | ------------------------------------------------------- | --- |
+| crents needs reboot | `node_reboot_required{job="crents_node_exporter"} == 1` | 1h  |
 
 ## Operations
 
