@@ -9,9 +9,20 @@ spec:
   tls:
   - hosts:
     - app.jutonz.com
+    - app.home.jutonz.com
     secretName: homepage-rb-tls
   rules:
   - host: app.jutonz.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: web
+            port:
+              number: 3000
+  - host: app.home.jutonz.com
     http:
       paths:
       - path: /
