@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+echo "ssh $*" >>"$FAKE_DIR/.ssh-calls"
+cat "$FAKE_DIR/ssh" 2>/dev/null

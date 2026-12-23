@@ -172,6 +172,9 @@ Run the wait script in the background:
 It prints the count of volumes that are not healthy and each rebuild's
 progress whenever either changes. It exits 0 when every volume is healthy.
 It exits 1 when the rebuilds are **stalled**: no change for 15 minutes.
+It exits 2 when a rebuild **failed**: a volume has a `FailedRebuilding`
+event and no running rebuild on two polls in a row. On exit 1 or 2, go to
+**When something breaks**.
 
 Done when every volume is healthy. Report the final state: node Ready and
 uncordoned, keepalived active on each VIP host, every volume healthy.
@@ -180,12 +183,14 @@ For an abort, run step 5 and then this step.
 
 ## When something breaks
 
-A drain timeout, a node that is not `Ready` after 15 minutes, and a stalled
-rebuild all stop the run. Then:
+A drain timeout, a node that is not `Ready` after 15 minutes, a stalled
+rebuild, and a failed rebuild all stop the run. Then:
 
-1. Investigate read-only: `kubectl describe`, events, Longhorn
-   `volumes`/`replicas`/`engines`, and `ssh root@<node> journalctl -b`.
-2. Search past incidents for the node and symptom with `jt-notion-incident`.
+1. Investigate read-only. For a volume, run
+   `.claude/skills/node-maintenance/scripts/inspect-volume.sh <pvc>` first.
+   Then use `kubectl describe`, events, and `ssh root@<node> journalctl -b`
+   as needed.
+2. Search past incidents for the node and symptom with `jt-incident`.
 3. Give the user the cause you found and a proposed fix. Change nothing
    until they approve it.
 

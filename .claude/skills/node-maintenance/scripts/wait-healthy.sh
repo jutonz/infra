@@ -2,6 +2,8 @@
 set -uo pipefail
 
 stall_after=900
+poll=${WAIT_HEALTHY_POLL:-30}
+started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
 unhealthy_volumes() {
   kubectl -n longhorn-system get volumes.longhorn.io --request-timeout=10s \
@@ -15,12 +17,29 @@ rebuild_progress() {
     awk 'NF > 1'
 }
 
+failed_rebuilds() {
+  kubectl -n longhorn-system get events --request-timeout=10s \
+    --field-selector reason=FailedRebuilding \
+    -o jsonpath='{range .items[*]}{.lastTimestamp} {.involvedObject.name} {.message}{"\n"}{end}' |
+    awk -v since="$started" '$1 >= since { sub(/-e-[0-9]+$/, "", $2); print }'
+}
+
+failed_and_idle() {
+  local volumes=$1 progress=$2
+  failed_rebuilds | while read -r _ volume message; do
+    grep -qxF "$volume" <<<"$volumes" || continue
+    grep -q "^$volume " <<<"$progress" && continue
+    echo "$volume: $message"
+  done | sort -u -t: -k1,1
+}
+
 last_state=""
 last_change=$SECONDS
+previous_failed=""
 
 while :; do
   if ! volumes=$(unhealthy_volumes); then
-    sleep 30
+    sleep "$poll"
     continue
   fi
   if [ -z "$volumes" ]; then
@@ -28,15 +47,26 @@ while :; do
     exit 0
   fi
 
-  state="$(grep -c . <<<"$volumes") not healthy; $(rebuild_progress | paste -sd ';' -)"
+  progress=$(rebuild_progress)
+  state="$(grep -c . <<<"$volumes") not healthy; $(paste -sd ';' - <<<"$progress")"
   if [ "$state" != "$last_state" ]; then
     echo "$(date +%T) $state"
     last_state=$state
     last_change=$SECONDS
   fi
+
+  failed=$(failed_and_idle "$volumes" "$progress")
+  confirmed=$(comm -12 <(cut -d: -f1 <<<"$previous_failed" | sort) <(cut -d: -f1 <<<"$failed" | sort) | grep .)
+  if [ -n "$confirmed" ]; then
+    echo "REBUILD FAILED: no rebuild running after a FailedRebuilding event:"
+    grep -F -f <(sed 's/$/:/' <<<"$confirmed") <<<"$failed"
+    exit 2
+  fi
+  previous_failed=$failed
+
   if ((SECONDS - last_change > stall_after)); then
     echo "STALLED: no change for 15 minutes: $state"
     exit 1
   fi
-  sleep 30
+  sleep "$poll"
 done
