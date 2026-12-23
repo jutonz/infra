@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -u
+
+args="$*"
+case "$args" in
+  *"get volumes.longhorn.io pvc-"*) key=volume ;;
+  *"get volumes.longhorn.io"*) key=volumes ;;
+  *replicas.longhorn.io*healthyAt==*) key=unhealthy-replicas ;;
+  *replicas.longhorn.io*) key=replicas ;;
+  *engines.longhorn.io*) key=engines ;;
+  *"reason=FailedRebuilding"*) key=failed-rebuilds ;;
+  *"get events"*) key=events ;;
+  *"get pods"*) key=pods ;;
+  *" logs "*) key=logs ;;
+  *) echo "fake kubectl: unexpected call: $args" >&2; exit 99 ;;
+esac
+
+count_file="$FAKE_DIR/.calls-$key"
+count=$(($(cat "$count_file" 2>/dev/null || echo 0) + 1))
+echo "$count" >"$count_file"
+
+if [ -d "$FAKE_DIR/$key" ]; then
+  last=$(ls "$FAKE_DIR/$key" | sort -n | tail -1)
+  ((count > last)) && count=$last
+  cat "$FAKE_DIR/$key/$count"
+else
+  cat "$FAKE_DIR/$key" 2>/dev/null || true
+fi
